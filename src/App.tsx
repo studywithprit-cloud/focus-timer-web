@@ -60,6 +60,9 @@ function App() {
     longBreak: 15,
   });
 
+  const [notice, setNotice] = useState("");
+  const deadline = useRef(0);
+  const touched = useRef(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   const selectedTrackObj = useMemo(
@@ -82,6 +85,7 @@ function App() {
       const config = await configRes.json();
       const settings = await settingsRes.json();
 
+      if (touched.current) return;
       setWallpapers(config.wallpapers);
       setTracks(config.tracks);
       setTheme(settings.theme);
@@ -111,18 +115,14 @@ function App() {
     }
 
     const tick = window.setInterval(() => {
-      setRemainingSeconds((prev) => {
-        if (prev <= 1) {
-          window.clearInterval(tick);
-          setIsRunning(false);
-          if (mode === "focus") {
-            setSessionsToday((count) => count + 1);
-          }
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
+      const left = Math.max(0, Math.ceil((deadline.current - Date.now()) / 1000));
+      setRemainingSeconds(left);
+      if (left === 0) {
+        window.clearInterval(tick);
+        setIsRunning(false);
+        if (mode === "focus") setSessionsToday(count => count + 1);
+      }
+    }, 250);
 
     return () => window.clearInterval(tick);
   }, [isRunning, mode]);
@@ -139,7 +139,7 @@ function App() {
       return;
     }
     audioRef.current.src = selectedTrackObj.url;
-    audioRef.current.play().catch(() => null);
+    audioRef.current.preload = "none";
   }, [selectedTrackObj]);
 
   const modeSeconds = useMemo(
@@ -152,11 +152,17 @@ function App() {
   );
 
   const saveSettings = async (next: Partial<Record<string, unknown>>) => {
-    await fetch(`${API_BASE}/settings`, {
+    try {
+      const response = await fetch(`${API_BASE}/settings`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(next),
-    });
+      });
+      if (!response.ok) throw new Error();
+      setNotice("");
+    } catch {
+      setNotice("Settings apply here, but could not be saved. Check the timer API.");
+    }
   };
 
   const switchMode = (nextMode: Mode) => {
@@ -170,12 +176,13 @@ function App() {
   ).padStart(2, "0")}`;
 
   return (
-    <main
+    <main onClickCapture={() => { touched.current = true; }} onChangeCapture={() => { touched.current = true; }}
       className={`min-h-screen bg-cover bg-center transition-all duration-500 ${themeClasses[theme]}`}
       style={{ backgroundImage: `url(${selectedWallpaperObj?.url || ""})` }}
     >
       <div className="min-h-screen bg-black/40 backdrop-blur-[2px]">
         <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-8">
+          {notice && <p role="status">{notice}</p>}
           <header className="flex flex-wrap items-center justify-between gap-3">
             <div className={`rounded-xl border px-4 py-2 text-sm ${panelClasses[theme]}`}>
               <span className="opacity-80">Sessions Today</span>
@@ -225,7 +232,14 @@ function App() {
               <div className="flex items-center gap-3">
                 <button
                   className={`flex items-center gap-2 rounded-xl px-8 py-3 text-lg font-semibold transition ${buttonByTheme[theme]}`}
-                  onClick={() => setIsRunning((prev) => !prev)}
+                  onClick={() => {
+                    if (!isRunning) {
+                      const seconds = remainingSeconds || modeSeconds[mode];
+                      setRemainingSeconds(seconds);
+                      deadline.current = Date.now() + seconds * 1000;
+                    }
+                    setIsRunning(!isRunning);
+                  }}
                 >
                   {isRunning ? <Pause size={18} /> : <Play size={18} />}
                   {isRunning ? "Pause" : "Start"}
@@ -259,12 +273,12 @@ function App() {
                       max={180}
                       value={customDurations[item]}
                       onChange={(event) => {
-                        const next = Math.max(1, Number(event.target.value || 1));
+                        const next = Math.min(180, Math.max(1, Math.round(Number(event.target.value || 1))));
                         setCustomDurations((prev) => ({ ...prev, [item]: next }));
                       }}
                       onBlur={async () => {
+                        if (!isRunning) setRemainingSeconds(modeSeconds[mode]);
                         await saveSettings({ customDurations });
-                        setRemainingSeconds(modeSeconds[mode]);
                       }}
                       className="mt-1 w-full rounded-lg border border-white/30 bg-black/20 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-indigo-400"
                     />
@@ -337,7 +351,7 @@ function App() {
                 />
               </label>
               <div className="mt-3 text-xs opacity-80">{selectedTrackObj?.title || "No track selected"}</div>
-              <audio ref={audioRef} loop />
+              <audio ref={audioRef} preload="none" controls loop className="w-full" />
             </div>
           </section>
         </div>

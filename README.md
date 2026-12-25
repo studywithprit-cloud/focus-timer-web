@@ -30,6 +30,6 @@ npm test -- --watchAll=false --runInBand
 npm run build
 ```
 
-## Scope and limitations
+## Storage and limits
 
-The companion API holds shared settings in memory. It is intended for local use.
+Preferences use an HTTP-only session cookie on the same origin. The API keeps the last 1,000 updated sessions in memory. Restarting it clears preferences. Durations range from 1 to 180 whole minutes. Use synthetic settings for local testing.
