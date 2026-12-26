@@ -10,12 +10,7 @@ type Wallpaper = {
   url: string;
 };
 
-type Track = {
-  id: string;
-  title: string;
-  artist: string;
-  url: string;
-};
+
 
 const modeLabels: Record<Mode, string> = {
   focus: "Focus",
@@ -49,7 +44,6 @@ function App() {
   const [remainingSeconds, setRemainingSeconds] = useState(50 * 60);
   const [theme, setTheme] = useState<Theme>("dark");
   const [wallpapers, setWallpapers] = useState<Wallpaper[]>([]);
-  const [tracks, setTracks] = useState<Track[]>([]);
   const [selectedWallpaper, setSelectedWallpaper] = useState("");
   const [selectedTrack, setSelectedTrack] = useState("");
   const [volume, setVolume] = useState(0.35);
@@ -65,10 +59,7 @@ function App() {
   const touched = useRef(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
-  const selectedTrackObj = useMemo(
-    () => tracks.find((track) => track.id === selectedTrack),
-    [tracks, selectedTrack]
-  );
+
 
   const selectedWallpaperObj = useMemo(
     () => wallpapers.find((wall) => wall.id === selectedWallpaper),
@@ -87,10 +78,10 @@ function App() {
 
       if (touched.current) return;
       setWallpapers(config.wallpapers);
-      setTracks(config.tracks);
+
       setTheme(settings.theme);
       setSelectedWallpaper(settings.wallpaperId);
-      setSelectedTrack(settings.selectedTrackId);
+
       setVolume(settings.volume ?? 0.35);
       setCustomDurations(settings.customDurations);
       setRemainingSeconds((settings.customDurations.focus || 50) * 60);
@@ -102,7 +93,7 @@ function App() {
         {
           id: "fallback",
           name: "Default",
-          url: "https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=1920&q=80",
+          url: "linear-gradient(130deg,#213344,#486278)",
         },
       ]);
       setSelectedWallpaper("fallback");
@@ -135,12 +126,9 @@ function App() {
   }, [volume]);
 
   useEffect(() => {
-    if (!audioRef.current || !selectedTrackObj?.url) {
-      return;
-    }
-    audioRef.current.src = selectedTrackObj.url;
-    audioRef.current.preload = "none";
-  }, [selectedTrackObj]);
+    if (!selectedTrack) return;
+    return () => URL.revokeObjectURL(selectedTrack);
+  }, [selectedTrack]);
 
   const modeSeconds = useMemo(
     () => ({
@@ -178,7 +166,7 @@ function App() {
   return (
     <main onClickCapture={() => { touched.current = true; }} onChangeCapture={() => { touched.current = true; }}
       className={`min-h-screen bg-cover bg-center transition-all duration-500 ${themeClasses[theme]}`}
-      style={{ backgroundImage: `url(${selectedWallpaperObj?.url || ""})` }}
+      style={{ backgroundImage: selectedWallpaperObj?.url }}
     >
       <div className="min-h-screen bg-black/40 backdrop-blur-[2px]">
         <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-8">
@@ -305,7 +293,7 @@ function App() {
                   >
                     <div
                       className="h-16 w-full bg-cover bg-center"
-                      style={{ backgroundImage: `url(${wallpaper.url})` }}
+                      style={{ backgroundImage: wallpaper.url }}
                     />
                     <p className="truncate px-2 py-1 text-xs">{wallpaper.name}</p>
                   </button>
@@ -315,24 +303,15 @@ function App() {
 
             <div className={`rounded-2xl border p-4 ${panelClasses[theme]}`}>
               <h2 className="mb-3 flex items-center gap-2 text-base font-semibold">
-                <Music size={18} /> Lofi Player
+                <Music size={18} /> Local audio
               </h2>
               <label className="mb-3 block text-sm">
                 <span className="mb-1 block opacity-80">Track</span>
-                <select
-                  className="w-full rounded-lg border border-white/30 bg-black/20 px-3 py-2 text-sm"
-                  value={selectedTrack}
-                  onChange={async (event) => {
-                    setSelectedTrack(event.target.value);
-                    await saveSettings({ selectedTrackId: event.target.value });
-                  }}
-                >
-                  {tracks.map((track) => (
-                    <option key={track.id} value={track.id}>
-                      {track.title} - {track.artist}
-                    </option>
-                  ))}
-                </select>
+                <input type="file" accept="audio/*" className="w-full"
+                  onChange={event => {
+                    const file = event.target.files?.[0];
+                    setSelectedTrack(file ? URL.createObjectURL(file) : "");
+                  }} />
               </label>
               <label className="flex items-center gap-2 text-sm">
                 <Volume2 size={16} />
@@ -350,8 +329,8 @@ function App() {
                   }}
                 />
               </label>
-              <div className="mt-3 text-xs opacity-80">{selectedTrackObj?.title || "No track selected"}</div>
-              <audio ref={audioRef} preload="none" controls loop className="w-full" />
+              <div className="mt-3 text-xs opacity-80">Audio stays on this device.</div>
+              <audio src={selectedTrack || undefined} ref={audioRef} preload="none" controls loop className="w-full" />
             </div>
           </section>
         </div>

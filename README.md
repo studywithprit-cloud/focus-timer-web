@@ -6,7 +6,7 @@ Run a focus interval, switch to a short or long break and adjust the look and so
 
 ## How it works
 
-The timer counts down in the client and tracks completed focus sessions. It loads wallpaper, music and duration preferences through `/api/config` and `/api/settings`.
+The timer counts down in the client and tracks completed focus sessions. It loads wallpaper, volume and duration preferences through `/api/config` and `/api/settings`.
 
 ## Run locally
 
@@ -33,3 +33,7 @@ npm run build
 ## Storage and limits
 
 Preferences use an HTTP-only session cookie on the same origin. The API keeps the last 1,000 updated sessions in memory. Restarting it clears preferences. Durations range from 1 to 180 whole minutes. Use synthetic settings for local testing.
+
+## Local checks
+
+Run the companion API on port 5000 before npm start. Wallpapers use CSS gradients. Choose your own local audio file each session. Its contents and path are never sent to the settings API.
